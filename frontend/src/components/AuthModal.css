@@ -1,0 +1,156 @@
+.auth-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(9, 53, 40, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: modalFadeIn 0.22s ease-out forwards;
+}
+
+.auth-modal {
+  width: 100%;
+  max-width: 420px;
+  background: var(--porcelain, #faf8f5);
+  border-radius: 18px;
+  padding: 32px 28px 28px;
+  text-align: center;
+  box-shadow:
+    0 24px 60px rgba(9, 53, 40, 0.25),
+    0 4px 16px rgba(30, 36, 33, 0.08),
+    inset 0 0 0 1px rgba(201, 162, 77, 0.3);
+  animation: modalScaleIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.auth-modal__icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.auth-modal__icon--warning {
+  background: #fdf2f2;
+  color: #9b1c1c;
+  border: 1px solid #f8b4b4;
+}
+
+.auth-modal__icon--success {
+  background: #edf7f1;
+  color: #075b46;
+  border: 1px solid #a7d7bc;
+  animation: successPop 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.auth-modal__title {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: var(--emerald-dark, #093528);
+  margin: 0 0 10px;
+  line-height: 1.2;
+}
+
+.auth-modal__message {
+  font-size: 0.94rem;
+  color: var(--ink-muted, #5b6560);
+  line-height: 1.55;
+  margin: 0 0 24px;
+}
+
+.auth-modal__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.auth-modal__btn-primary {
+  width: 100%;
+  padding: 13px 20px;
+  font-family: inherit;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--porcelain, #faf8f5);
+  background: linear-gradient(135deg, #075b46, #093528);
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(7, 91, 70, 0.24);
+  transition: transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.auth-modal__btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(7, 91, 70, 0.3);
+}
+
+.auth-modal__btn-secondary {
+  width: 100%;
+  padding: 12px 20px;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #075b46;
+  background: transparent;
+  border: 1.5px solid var(--border, #dcd4c6);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.auth-modal__btn-secondary:hover {
+  background: rgba(7, 91, 70, 0.06);
+  border-color: #075b46;
+}
+
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes successPop {
+  0% {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@media (max-width: 480px) {
+  .auth-modal {
+    padding: 26px 20px 22px;
+    border-radius: 16px;
+  }
+
+  .auth-modal__title {
+    font-size: 1.35rem;
+  }
+}

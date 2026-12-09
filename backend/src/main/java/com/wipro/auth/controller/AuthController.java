@@ -1,0 +1,87 @@
+package com.wipro.auth.controller;
+
+import com.wipro.auth.model.User;
+import com.wipro.auth.repository.UserRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+import java.util.Optional;
+
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+
+    private final UserRepository userRepository;
+    private final BCryptPasswordEncoder passwordEncoder;
+
+    public AuthController(UserRepository userRepository, BCryptPasswordEncoder passwordEncoder) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+    @PostMapping("/register")
+    public ResponseEntity<Map<String, Object>> register(@RequestBody RegisterRequest request) {
+        if (request.username() == null || request.username().isBlank()
+                || request.email() == null || request.email().isBlank()
+                || request.password() == null || request.password().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Username, email, and password are required"));
+        }
+
+        if (userRepository.existsByUsername(request.username())) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "Username is already taken"));
+        }
+
+        if (userRepository.existsByEmail(request.email())) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "Account already exists. Please sign in."));
+        }
+
+        User user = new User(
+                request.username(),
+                request.email(),
+                passwordEncoder.encode(request.password())
+        );
+        User saved = userRepository.save(user);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
+                "message", "User registered successfully",
+                "user", Map.of(
+                        "id", saved.getId(),
+                        "username", saved.getUsername(),
+                        "email", saved.getEmail()
+                )
+        ));
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<Map<String, Object>> login(@RequestBody LoginRequest request) {
+        if (request.email() == null || request.email().isBlank()
+                || request.password() == null || request.password().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Email and password are required"));
+        }
+
+        Optional<User> userOpt = userRepository.findByEmail(request.email());
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Account not found. Please create an account."));
+        }
+
+        User user = userOpt.get();
+        if (!passwordEncoder.matches(request.password(), user.getPassword())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Incorrect password. Please try again."));
+        }
+
+        return ResponseEntity.ok(Map.of(
+                "message", "Login successful",
+                "username", user.getUsername(),
+                "email", user.getEmail()
+        ));
+    }
+
+    public record RegisterRequest(String username, String email, String password) {
+    }
+
+    public record LoginRequest(String email, String password) {
+    }
+}
