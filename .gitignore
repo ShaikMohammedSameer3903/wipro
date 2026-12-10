@@ -1,0 +1,14 @@
+# Backend secrets & build/IDE artifacts
+backend/.env
+backend/target/
+backend/.metadata/
+backend/.settings/
+
+# Frontend dependencies & build
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+
+# Logs & OS files
+*.log
+.DS_Store

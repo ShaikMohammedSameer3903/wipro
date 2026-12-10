@@ -2,6 +2,7 @@ package com.wipro.auth.controller;
 
 import com.wipro.auth.model.User;
 import com.wipro.auth.repository.UserRepository;
+import com.wipro.auth.service.PasswordResetService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -16,10 +17,16 @@ public class AuthController {
 
     private final UserRepository userRepository;
     private final BCryptPasswordEncoder passwordEncoder;
+    private final PasswordResetService passwordResetService;
 
-    public AuthController(UserRepository userRepository, BCryptPasswordEncoder passwordEncoder) {
+    public AuthController(
+            UserRepository userRepository,
+            BCryptPasswordEncoder passwordEncoder,
+            PasswordResetService passwordResetService
+    ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.passwordResetService = passwordResetService;
     }
 
     @PostMapping("/register")
@@ -79,9 +86,47 @@ public class AuthController {
         ));
     }
 
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Map<String, Object>> forgotPassword(@RequestBody ForgotPasswordRequest request) {
+        PasswordResetService.ResetResult result = passwordResetService.sendResetOtp(request.email());
+        return result.isSuccess()
+                ? ResponseEntity.ok(Map.of(
+                        "message", result.message(),
+                        "expiresInSeconds", PasswordResetService.OTP_EXPIRY_MINUTES * 60
+                ))
+                : ResponseEntity.status(result.status()).body(Map.of("message", result.message()));
+    }
+
+    @PostMapping("/verify-otp")
+    public ResponseEntity<Map<String, Object>> verifyOtp(@RequestBody VerifyOtpRequest request) {
+        return toResponse(passwordResetService.verifyOtp(request.email(), request.otp()));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Map<String, Object>> resetPassword(@RequestBody ResetPasswordRequest request) {
+        return toResponse(passwordResetService.resetPassword(
+                request.email(),
+                request.otp(),
+                request.newPassword()
+        ));
+    }
+
+    private ResponseEntity<Map<String, Object>> toResponse(PasswordResetService.ResetResult result) {
+        return ResponseEntity.status(result.status()).body(Map.of("message", result.message()));
+    }
+
     public record RegisterRequest(String username, String email, String password) {
     }
 
     public record LoginRequest(String email, String password) {
+    }
+
+    public record ForgotPasswordRequest(String email) {
+    }
+
+    public record VerifyOtpRequest(String email, String otp) {
+    }
+
+    public record ResetPasswordRequest(String email, String otp, String newPassword) {
     }
 }

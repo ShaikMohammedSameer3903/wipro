@@ -11,6 +11,7 @@ export default function SignInForm({
   onChange,
   onSubmit,
   onSwitchToRegister,
+  onForgotPassword,
 }) {
   const [showPassword, setShowPassword] = useState(false);
 
@@ -91,6 +92,16 @@ export default function SignInForm({
           {isActive && fieldErrors.password && (
             <p className="field-error">{fieldErrors.password}</p>
           )}
+        </div>
+
+        <div className="forgot-row">
+          <button
+            type="button"
+            className="link-button"
+            onClick={onForgotPassword}
+          >
+            Forgot Password?
+          </button>
         </div>
 
         <button className="btn-primary" type="submit" disabled={loading}>

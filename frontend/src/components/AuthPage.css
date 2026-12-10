@@ -112,7 +112,7 @@ body {
 
 .field-input {
   width: 100%;
-  padding: 20px 16px 8px;
+  padding: 24px 16px 8px;
   font-family: inherit;
   font-size: 0.95rem;
   color: var(--ink);
@@ -183,9 +183,9 @@ body {
 .field-input:focus + .field-label,
 .field-input:not(:placeholder-shown) + .field-label,
 .field-input:-webkit-autofill + .field-label {
-  top: 8px;
+  top: 6px;
   transform: translateY(0);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 600;
   color: var(--emerald);
 }
@@ -404,6 +404,71 @@ body {
   color: var(--emerald);
   cursor: pointer;
   text-decoration: underline;
+}
+
+.forgot-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -6px;
+}
+
+.link-button {
+  background: none;
+  border: none;
+  padding: 2px 0;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--emerald);
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.link-button:hover:not(:disabled) {
+  color: var(--emerald-dark);
+  text-decoration: underline;
+}
+
+.link-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.otp-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--porcelain-deep);
+  border: 1px solid var(--border);
+  font-size: 0.84rem;
+}
+
+.otp-timer {
+  font-weight: 600;
+  color: var(--emerald-dark);
+}
+
+.otp-timer--expired {
+  color: var(--error-text);
+}
+
+.field-input--otp {
+  letter-spacing: 0.35em;
+  font-weight: 700;
+}
+
+.panel-actions-row {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+}
+
+.panel-actions-row--footer {
+  margin-top: 18px;
 }
 
 @media (max-width: 720px) {

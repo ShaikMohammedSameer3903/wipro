@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import AuthModal from './AuthModal';
 import Dashboard from './Dashboard';
+import ForgotPasswordForm from './ForgotPasswordForm';
 import RegisterForm from './RegisterForm';
 import SignInForm from './SignInForm';
 import './AuthPage.css';
@@ -33,11 +34,21 @@ export default function AuthPage() {
     email: '',
     password: '',
   });
+  const [forgotState, setForgotState] = useState({
+    active: false,
+    step: 'email',
+    email: '',
+    otp: '',
+    expiresAt: null,
+    newPassword: '',
+    confirmPassword: '',
+  });
 
   const loginEmailRef = useRef(null);
   const loginPasswordRef = useRef(null);
 
   const isRegister = mode === 'register';
+  const isForgot = !isRegister && forgotState.active;
 
   useEffect(() => {
     if (modalState?.type !== 'register-success') return;
@@ -55,8 +66,41 @@ export default function AuthPage() {
 
   function switchMode(nextMode) {
     setMode(nextMode);
+    setForgotState((prev) => ({ ...prev, active: false }));
     setStatus(null);
     setFieldErrors({});
+  }
+
+  function openForgotPassword() {
+    setMode('login');
+    setStatus(null);
+    setFieldErrors({});
+    setForgotState({
+      active: true,
+      step: 'email',
+      email: loginData.email.trim(),
+      otp: '',
+      expiresAt: null,
+      newPassword: '',
+      confirmPassword: '',
+    });
+  }
+
+  function closeForgotPassword(prefillEmail = '') {
+    setForgotState({
+      active: false,
+      step: 'email',
+      email: '',
+      otp: '',
+      expiresAt: null,
+      newPassword: '',
+      confirmPassword: '',
+    });
+    setStatus(null);
+    setFieldErrors({});
+    if (prefillEmail) {
+      setLoginData({ email: prefillEmail, password: '' });
+    }
   }
 
   function handleSignOut() {
@@ -214,6 +258,170 @@ export default function AuthPage() {
     }
   }
 
+  async function requestResetOtp(emailToUse) {
+    const trimmedEmail = emailToUse.trim();
+    if (!trimmedEmail) {
+      setFieldErrors({ email: 'Email address is required.' });
+      setStatus({ type: 'error', message: 'Please enter your registered email address.' });
+      return;
+    }
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
+      setFieldErrors({ email: 'Please enter a valid email address.' });
+      setStatus({ type: 'error', message: 'Please enter a valid email address.' });
+      return;
+    }
+
+    setFieldErrors({});
+    setLoading(true);
+    setStatus(null);
+    try {
+      const res = await fetch(`${API_BASE}/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: trimmedEmail }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStatus({
+          type: 'error',
+          message: data.message || 'Unable to send OTP. Please try again.',
+        });
+        return;
+      }
+
+      const expiresInMs = (data.expiresInSeconds || 300) * 1000;
+      setForgotState((prev) => ({
+        ...prev,
+        step: 'otp',
+        email: trimmedEmail,
+        otp: '',
+        expiresAt: Date.now() + expiresInMs,
+      }));
+      setStatus({
+        type: 'success',
+        message: data.message || 'A 6-digit OTP has been sent to your Gmail.',
+      });
+    } catch {
+      setStatus({
+        type: 'error',
+        message: 'Unable to reach the authentication server.',
+      });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleSendOtp(e) {
+    e.preventDefault();
+    if (loading) return;
+    await requestResetOtp(forgotState.email);
+  }
+
+  async function handleVerifyOtp(e) {
+    e.preventDefault();
+    if (loading) return;
+
+    const trimmedOtp = forgotState.otp.trim();
+    if (!/^\d{6}$/.test(trimmedOtp)) {
+      setFieldErrors({ otp: 'Please enter the 6-digit numeric OTP.' });
+      setStatus({ type: 'error', message: 'Please enter a valid 6-digit OTP.' });
+      return;
+    }
+
+    setFieldErrors({});
+    setLoading(true);
+    setStatus(null);
+    try {
+      const res = await fetch(`${API_BASE}/verify-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: forgotState.email, otp: trimmedOtp }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStatus({
+          type: 'error',
+          message: data.message || 'Invalid or expired OTP.',
+        });
+        return;
+      }
+
+      setForgotState((prev) => ({ ...prev, step: 'reset' }));
+      setStatus({
+        type: 'success',
+        message: data.message || 'OTP verified. Create your new password.',
+      });
+    } catch {
+      setStatus({
+        type: 'error',
+        message: 'Unable to reach the authentication server.',
+      });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleResetPassword(e) {
+    e.preventDefault();
+    if (loading) return;
+
+    const errors = {};
+    if (!forgotState.newPassword) {
+      errors.newPassword = 'New password is required.';
+    } else if (forgotState.newPassword.length < MIN_PASSWORD_LENGTH) {
+      errors.newPassword = `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+    }
+    if (!forgotState.confirmPassword) {
+      errors.confirmPassword = 'Please confirm your new password.';
+    } else if (forgotState.newPassword !== forgotState.confirmPassword) {
+      errors.confirmPassword = 'Passwords do not match.';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setStatus({
+        type: 'error',
+        message: 'Please fix the highlighted fields before resetting your password.',
+      });
+      return;
+    }
+
+    setFieldErrors({});
+    setLoading(true);
+    setStatus(null);
+    try {
+      const res = await fetch(`${API_BASE}/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: forgotState.email,
+          otp: forgotState.otp.trim(),
+          newPassword: forgotState.newPassword,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStatus({
+          type: 'error',
+          message: data.message || 'Could not reset password. Please try again.',
+        });
+        return;
+      }
+
+      setModalState({
+        type: 'reset-success',
+        email: forgotState.email,
+      });
+    } catch {
+      setStatus({
+        type: 'error',
+        message: 'Unable to reach the authentication server.',
+      });
+    } finally {
+      setLoading(false);
+    }
+  }
+
   if (user) {
     return <Dashboard user={user} onSignOut={handleSignOut} />;
   }
@@ -221,21 +429,69 @@ export default function AuthPage() {
   return (
     <main className="auth-shell">
       <section className={`auth-card ${isRegister ? 'is-register' : ''}`}>
-        <SignInForm
-          isActive={!isRegister}
-          status={status}
-          fieldErrors={fieldErrors}
-          loading={loading}
-          loginData={loginData}
-          emailRef={loginEmailRef}
-          passwordRef={loginPasswordRef}
-          onChange={(field, value) => {
-            setLoginData((prev) => ({ ...prev, [field]: value }));
-            setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
-          }}
-          onSubmit={handleLogin}
-          onSwitchToRegister={() => switchMode('register')}
-        />
+        {isForgot ? (
+          <ForgotPasswordForm
+            key={forgotState.expiresAt || 'idle'}
+            isActive={isForgot}
+            step={forgotState.step}
+            status={status}
+            fieldErrors={fieldErrors}
+            loading={loading}
+            email={forgotState.email}
+            otp={forgotState.otp}
+            expiresAt={forgotState.expiresAt}
+            newPassword={forgotState.newPassword}
+            confirmPassword={forgotState.confirmPassword}
+            onEmailChange={(value) => {
+              setForgotState((prev) => ({ ...prev, email: value }));
+              setFieldErrors((prev) => ({ ...prev, email: undefined }));
+            }}
+            onOtpChange={(value) => {
+              setForgotState((prev) => ({ ...prev, otp: value }));
+              setFieldErrors((prev) => ({ ...prev, otp: undefined }));
+            }}
+            onNewPasswordChange={(value) => {
+              setForgotState((prev) => ({ ...prev, newPassword: value }));
+              setFieldErrors((prev) => ({ ...prev, newPassword: undefined }));
+            }}
+            onConfirmPasswordChange={(value) => {
+              setForgotState((prev) => ({ ...prev, confirmPassword: value }));
+              setFieldErrors((prev) => ({ ...prev, confirmPassword: undefined }));
+            }}
+            onSendOtp={handleSendOtp}
+            onVerifyOtp={handleVerifyOtp}
+            onResetPassword={handleResetPassword}
+            onResendOtp={() => requestResetOtp(forgotState.email)}
+            onChangeEmail={() => {
+              setForgotState((prev) => ({
+                ...prev,
+                step: 'email',
+                otp: '',
+                expiresAt: null,
+              }));
+              setStatus(null);
+              setFieldErrors({});
+            }}
+            onBackToSignIn={() => closeForgotPassword()}
+          />
+        ) : (
+          <SignInForm
+            isActive={!isRegister}
+            status={status}
+            fieldErrors={fieldErrors}
+            loading={loading}
+            loginData={loginData}
+            emailRef={loginEmailRef}
+            passwordRef={loginPasswordRef}
+            onChange={(field, value) => {
+              setLoginData((prev) => ({ ...prev, [field]: value }));
+              setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+            }}
+            onSubmit={handleLogin}
+            onSwitchToRegister={() => switchMode('register')}
+            onForgotPassword={openForgotPassword}
+          />
+        )}
 
         <RegisterForm
           isActive={isRegister}
@@ -322,7 +578,7 @@ export default function AuthPage() {
         isOpen={modalState?.type === 'incorrect-password'}
         variant="warning"
         title="Incorrect Password"
-        message="The password you entered is incorrect. Please try again."
+        message="The password you entered is incorrect. Please try again or reset your password."
         primaryAction={{
           label: 'Try Again',
           onClick: () => {
@@ -330,8 +586,37 @@ export default function AuthPage() {
             setTimeout(() => loginPasswordRef.current?.focus(), 0);
           },
         }}
+        secondaryAction={{
+          label: 'Forgot Password?',
+          onClick: () => {
+            setModalState(null);
+            openForgotPassword();
+          },
+        }}
         onClose={() => {
           setModalState(null);
+          setTimeout(() => loginPasswordRef.current?.focus(), 0);
+        }}
+      />
+
+      <AuthModal
+        isOpen={modalState?.type === 'reset-success'}
+        variant="success"
+        title="Password Reset Successful!"
+        message="Your password has been updated. Please sign in with your new password."
+        primaryAction={{
+          label: 'Sign In Now',
+          onClick: () => {
+            const savedEmail = modalState?.email || '';
+            setModalState(null);
+            closeForgotPassword(savedEmail);
+            setTimeout(() => loginPasswordRef.current?.focus(), 0);
+          },
+        }}
+        onClose={() => {
+          const savedEmail = modalState?.email || '';
+          setModalState(null);
+          closeForgotPassword(savedEmail);
           setTimeout(() => loginPasswordRef.current?.focus(), 0);
         }}
       />
