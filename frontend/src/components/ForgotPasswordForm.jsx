@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { evaluatePassword } from '../utils/passwordValidation';
+import PasswordEyeIcon from './PasswordEyeIcon';
 
 function formatCountdown(secondsLeft) {
   const mins = Math.floor(secondsLeft / 60);
@@ -30,7 +32,19 @@ export default function ForgotPasswordForm({
 }) {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [resetSubmitted, setResetSubmitted] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+
+  const passwordEval = evaluatePassword(newPassword);
+  const hasNewPasswordInput = newPassword.length > 0;
+  const passwordsMatch =
+    confirmPassword.length > 0 && newPassword === confirmPassword;
+  const confirmMismatch =
+    confirmPassword.length > 0 && newPassword !== confirmPassword;
+  const confirmError =
+    (isActive && fieldErrors.confirmPassword) ||
+    (confirmMismatch ? 'Passwords do not match.' : '');
+  const isResetValid = passwordEval.allMet && passwordsMatch;
 
   useEffect(() => {
     if (!isActive || step !== 'otp' || !expiresAt) {
@@ -171,7 +185,14 @@ export default function ForgotPasswordForm({
       )}
 
       {step === 'reset' && (
-        <form className="auth-form" onSubmit={onResetPassword} noValidate>
+        <form
+          className="auth-form"
+          onSubmit={(e) => {
+            setResetSubmitted(true);
+            onResetPassword(e);
+          }}
+          noValidate
+        >
           <div className="field">
             <input
               id="forgot-new-password"
@@ -188,21 +209,58 @@ export default function ForgotPasswordForm({
             </label>
             <button
               type="button"
-              className="field-toggle"
+              className="field-toggle field-toggle--icon"
               onClick={() => setShowNewPassword((prev) => !prev)}
               aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+              aria-pressed={showNewPassword}
             >
-              {showNewPassword ? 'Hide' : 'Show'}
+              <PasswordEyeIcon visible={showNewPassword} />
             </button>
             {isActive && fieldErrors.newPassword && (
-              <p className="field-error">{fieldErrors.newPassword}</p>
+              <p className="field-error" role="alert">{fieldErrors.newPassword}</p>
             )}
+
+            {hasNewPasswordInput && (
+              <div className="password-strength" aria-live="polite">
+                <div className="password-strength__header">
+                  <span className="password-strength__title">Password Strength</span>
+                  <span className={`password-strength__label password-strength__label--${passwordEval.strength}`}>
+                    {passwordEval.strengthLabel}
+                  </span>
+                </div>
+                <div className="password-strength__track">
+                  <div
+                    className={`password-strength__fill password-strength__fill--${passwordEval.strength}`}
+                  />
+                </div>
+              </div>
+            )}
+
+            <ul className="password-rules" aria-label="Password requirements">
+              {passwordEval.results.map((rule) => {
+                const stateClass = rule.met
+                  ? 'password-rule--met'
+                  : resetSubmitted
+                    ? 'password-rule--invalid'
+                    : 'password-rule--unmet';
+                const icon = rule.met ? '✓' : resetSubmitted ? '✕' : '•';
+
+                return (
+                  <li key={rule.id} className={`password-rule ${stateClass}`}>
+                    <span className="password-rule__icon" aria-hidden="true">
+                      {icon}
+                    </span>
+                    <span>{rule.label}</span>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
 
           <div className="field">
             <input
               id="forgot-confirm-password"
-              className={`field-input field-input--password ${isActive && fieldErrors.confirmPassword ? 'field-input--error' : ''}`}
+              className={`field-input field-input--password ${confirmError ? 'field-input--error' : passwordsMatch ? 'field-input--success' : ''}`}
               type={showConfirmPassword ? 'text' : 'password'}
               autoComplete="new-password"
               placeholder=" "
@@ -215,19 +273,36 @@ export default function ForgotPasswordForm({
             </label>
             <button
               type="button"
-              className="field-toggle"
+              className="field-toggle field-toggle--icon"
               onClick={() => setShowConfirmPassword((prev) => !prev)}
-              aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+              aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+              aria-pressed={showConfirmPassword}
             >
-              {showConfirmPassword ? 'Hide' : 'Show'}
+              <PasswordEyeIcon visible={showConfirmPassword} />
             </button>
-            {isActive && fieldErrors.confirmPassword && (
-              <p className="field-error">{fieldErrors.confirmPassword}</p>
+            {confirmError && (
+              <p className="field-error" role="alert">{confirmError}</p>
+            )}
+            {!confirmError && passwordsMatch && (
+              <p className="field-success" role="status">
+                ✓ Passwords match
+              </p>
             )}
           </div>
 
-          <button className="btn-primary" type="submit" disabled={loading}>
-            {loading ? 'Updating Password...' : 'Reset Password'}
+          <button
+            className="btn-primary"
+            type="submit"
+            disabled={loading || !isResetValid}
+          >
+            {loading ? (
+              <span className="btn-loading">
+                <span className="btn-spinner" aria-hidden="true" />
+                Updating Password...
+              </span>
+            ) : (
+              'Reset Password'
+            )}
           </button>
         </form>
       )}

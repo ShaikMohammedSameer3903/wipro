@@ -4,6 +4,7 @@ import com.wipro.auth.model.PasswordResetOtp;
 import com.wipro.auth.model.User;
 import com.wipro.auth.repository.PasswordResetOtpRepository;
 import com.wipro.auth.repository.UserRepository;
+import com.wipro.auth.security.PasswordValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -117,11 +118,9 @@ public class PasswordResetService {
 
     @Transactional
     public ResetResult resetPassword(String rawEmail, String rawOtp, String newPassword) {
-        if (newPassword == null || newPassword.length() < MIN_PASSWORD_LENGTH) {
-            return new ResetResult(
-                    HttpStatus.BAD_REQUEST,
-                    "Password must be at least " + MIN_PASSWORD_LENGTH + " characters."
-            );
+        var passwordErrors = PasswordValidator.validate(newPassword);
+        if (!passwordErrors.isEmpty()) {
+            return new ResetResult(HttpStatus.BAD_REQUEST, passwordErrors.get(0));
         }
 
         ResetValidationResult validation = validateOtpRecord(rawEmail, rawOtp, true);

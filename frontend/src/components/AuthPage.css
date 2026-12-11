@@ -498,3 +498,155 @@ body {
     display: block;
   }
 }
+
+.field-toggle--icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 6px;
+}
+
+.field-toggle--icon:focus-visible {
+  outline: 2px solid #8b1e2b;
+  outline-offset: 2px;
+}
+
+.password-strength {
+  margin-top: 8px;
+}
+
+.password-strength__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  margin-bottom: 4px;
+}
+
+.password-strength__title {
+  color: #555;
+  font-weight: 500;
+}
+
+.password-strength__label {
+  font-weight: 700;
+}
+
+.password-strength__label--weak {
+  color: #dc2626;
+}
+
+.password-strength__label--medium {
+  color: #ea580c;
+}
+
+.password-strength__label--strong {
+  color: #16a34a;
+}
+
+.password-strength__track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #e5e7eb;
+  overflow: hidden;
+}
+
+.password-strength__fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.password-strength__fill--weak {
+  width: 33%;
+  background-color: #dc2626;
+}
+
+.password-strength__fill--medium {
+  width: 66%;
+  background-color: #ea580c;
+}
+
+.password-strength__fill--strong {
+  width: 100%;
+  background-color: #16a34a;
+}
+
+.password-rules {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+}
+
+.password-rule {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  line-height: 1.3;
+  transition: color 0.15s ease;
+}
+
+.password-rule--met {
+  color: #16a34a;
+}
+
+.password-rule--unmet {
+  color: #6b7280;
+}
+
+.password-rule--invalid {
+  color: #dc2626;
+}
+
+.password-rule__icon {
+  font-weight: 700;
+  width: 14px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.field-input--success {
+  border-color: #16a34a;
+}
+
+.field-success {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #16a34a;
+}
+
+.btn-loading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: btn-spin 0.7s linear infinite;
+}
+
+@keyframes btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 480px) {
+  .password-rules {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+}

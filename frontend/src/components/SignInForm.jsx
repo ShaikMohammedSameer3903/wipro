@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import PasswordEyeIcon from './PasswordEyeIcon';
 
 export default function SignInForm({
   isActive,
@@ -83,11 +84,12 @@ export default function SignInForm({
           </label>
           <button
             type="button"
-            className="field-toggle"
+            className="field-toggle field-toggle--icon"
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-pressed={showPassword}
           >
-            {showPassword ? 'Hide' : 'Show'}
+            <PasswordEyeIcon visible={showPassword} />
           </button>
           {isActive && fieldErrors.password && (
             <p className="field-error">{fieldErrors.password}</p>

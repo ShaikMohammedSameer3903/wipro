@@ -4,11 +4,11 @@ import Dashboard from './Dashboard';
 import ForgotPasswordForm from './ForgotPasswordForm';
 import RegisterForm from './RegisterForm';
 import SignInForm from './SignInForm';
+import { evaluatePassword } from '../utils/passwordValidation';
 import './AuthPage.css';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/auth';
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD_LENGTH = 6;
 const SESSION_KEY = 'authUser';
 
 function getStoredUser() {
@@ -33,6 +33,7 @@ export default function AuthPage() {
     name: '',
     email: '',
     password: '',
+    confirmPassword: '',
   });
   const [forgotState, setForgotState] = useState({
     active: false,
@@ -121,8 +122,6 @@ export default function AuthPage() {
     }
     if (!loginData.password) {
       errors.password = 'Password is required.';
-    } else if (loginData.password.length < MIN_PASSWORD_LENGTH) {
-      errors.password = `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
     }
     return errors;
   }
@@ -139,8 +138,13 @@ export default function AuthPage() {
     }
     if (!registerData.password) {
       errors.password = 'Password is required.';
-    } else if (registerData.password.length < MIN_PASSWORD_LENGTH) {
-      errors.password = `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+    } else if (!evaluatePassword(registerData.password).allMet) {
+      errors.password = 'Password does not meet all security requirements.';
+    }
+    if (!registerData.confirmPassword) {
+      errors.confirmPassword = 'Please confirm your password.';
+    } else if (registerData.password !== registerData.confirmPassword) {
+      errors.confirmPassword = 'Passwords do not match.';
     }
     return errors;
   }
@@ -223,9 +227,10 @@ export default function AuthPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          username: registerData.name,
-          email: registerData.email,
+          username: registerData.name.trim(),
+          email: registerData.email.trim(),
           password: registerData.password,
+          confirmPassword: registerData.confirmPassword,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -368,8 +373,8 @@ export default function AuthPage() {
     const errors = {};
     if (!forgotState.newPassword) {
       errors.newPassword = 'New password is required.';
-    } else if (forgotState.newPassword.length < MIN_PASSWORD_LENGTH) {
-      errors.newPassword = `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+    } else if (!evaluatePassword(forgotState.newPassword).allMet) {
+      errors.newPassword = 'Password does not meet all security requirements.';
     }
     if (!forgotState.confirmPassword) {
       errors.confirmPassword = 'Please confirm your new password.';

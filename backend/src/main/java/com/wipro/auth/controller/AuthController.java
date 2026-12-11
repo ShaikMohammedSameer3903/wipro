@@ -2,12 +2,14 @@ package com.wipro.auth.controller;
 
 import com.wipro.auth.model.User;
 import com.wipro.auth.repository.UserRepository;
+import com.wipro.auth.security.PasswordValidator;
 import com.wipro.auth.service.PasswordResetService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -35,6 +37,18 @@ public class AuthController {
                 || request.email() == null || request.email().isBlank()
                 || request.password() == null || request.password().isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("message", "Username, email, and password are required"));
+        }
+
+        List<String> passwordErrors = PasswordValidator.validate(request.password());
+        if (!passwordErrors.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "message", passwordErrors.get(0),
+                    "errors", passwordErrors
+            ));
+        }
+
+        if (request.confirmPassword() != null && !request.password().equals(request.confirmPassword())) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Passwords do not match"));
         }
 
         if (userRepository.existsByUsername(request.username())) {
@@ -115,7 +129,7 @@ public class AuthController {
         return ResponseEntity.status(result.status()).body(Map.of("message", result.message()));
     }
 
-    public record RegisterRequest(String username, String email, String password) {
+    public record RegisterRequest(String username, String email, String password, String confirmPassword) {
     }
 
     public record LoginRequest(String email, String password) {
