@@ -679,3 +679,34 @@ body {
     box-shadow: 0 0 0 10px rgba(27, 67, 50, 0);
   }
 }
+
+/* Token-aligned input, button, and mobile-first polish */
+.field {
+  position: relative;
+  width: 100%;
+}
+
+.field-input {
+  width: 100%;
+  min-height: var(--input-height, 56px);
+  box-sizing: border-box;
+  border-radius: var(--radius-input, 12px);
+}
+
+.field-toggle--icon {
+  top: calc(var(--input-height, 56px) / 2);
+  transform: translateY(-50%);
+}
+
+.btn-primary {
+  width: 100%;
+  min-height: var(--button-height, 54px);
+  border-radius: var(--radius-input, 12px);
+}
+
+@media (max-width: 768px) {
+  .auth-page,
+  .auth-container {
+    overflow-x: hidden;
+  }
+}
