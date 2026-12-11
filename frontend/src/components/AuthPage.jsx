@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import AuthModal from './AuthModal';
+import BiometricVerifyPanel from './BiometricVerifyPanel';
 import Dashboard from './Dashboard';
 import ForgotPasswordForm from './ForgotPasswordForm';
 import RegisterForm from './RegisterForm';
 import SignInForm from './SignInForm';
 import { evaluatePassword } from '../utils/passwordValidation';
+import { getVisitorId, initializeFingerprint } from '../utils/fingerprintService';
+import { enrollBiometric, verifyBiometric } from '../utils/webauthn';
 import './AuthPage.css';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/auth';
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8082/api/auth';
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SESSION_KEY = 'authUser';
 
@@ -27,6 +30,13 @@ export default function AuthPage() {
   const [status, setStatus] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [modalState, setModalState] = useState(null);
+  const [biometricState, setBiometricState] = useState({
+    active: false,
+    mode: 'verify',
+    email: '',
+    username: '',
+    error: '',
+  });
 
   const [loginData, setLoginData] = useState({ email: '', password: '' });
   const [registerData, setRegisterData] = useState({
@@ -47,6 +57,10 @@ export default function AuthPage() {
 
   const loginEmailRef = useRef(null);
   const loginPasswordRef = useRef(null);
+
+  useEffect(() => {
+    initializeFingerprint();
+  }, []);
 
   const isRegister = mode === 'register';
   const isForgot = !isRegister && forgotState.active;
@@ -101,6 +115,41 @@ export default function AuthPage() {
     setFieldErrors({});
     if (prefillEmail) {
       setLoginData({ email: prefillEmail, password: '' });
+    }
+  }
+
+  async function handleBiometricAuthenticate() {
+    if (loading) return;
+    setLoading(true);
+    setBiometricState((prev) => ({ ...prev, error: '' }));
+    try {
+      if (biometricState.mode === 'enroll') {
+        await enrollBiometric(API_BASE, biometricState.email);
+        setBiometricState({ active: false, mode: 'verify', email: '', username: '', error: '' });
+        setMode('login');
+        setLoginData({ email: biometricState.email, password: '' });
+        setStatus({
+          type: 'success',
+          message: 'Biometric device enrolled! Please sign in and verify with your device.',
+        });
+      } else {
+        const visitorId = await getVisitorId();
+        const data = await verifyBiometric(API_BASE, biometricState.email, visitorId);
+        const loggedInUser = {
+          username: data.username || biometricState.username,
+          email: data.email || biometricState.email,
+        };
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify(loggedInUser));
+        setBiometricState({ active: false, mode: 'verify', email: '', username: '', error: '' });
+        setUser(loggedInUser);
+      }
+    } catch (err) {
+      setBiometricState((prev) => ({
+        ...prev,
+        error: err?.message || 'Biometric verification failed. Please try again.',
+      }));
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -167,10 +216,11 @@ export default function AuthPage() {
     setLoading(true);
     setStatus(null);
     try {
+      const visitorId = await getVisitorId();
       const res = await fetch(`${API_BASE}/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(loginData),
+        body: JSON.stringify({ ...loginData, visitorId }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 404) {
@@ -189,12 +239,13 @@ export default function AuthPage() {
         return;
       }
 
-      const loggedInUser = {
-        username: data.username || loginData.email,
+      setBiometricState({
+        active: true,
+        mode: data.biometricEnrolled ? 'verify' : 'enroll',
         email: data.email || loginData.email,
-      };
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify(loggedInUser));
-      setUser(loggedInUser);
+        username: data.username || loginData.email,
+        error: '',
+      });
     } catch {
       setStatus({
         type: 'error',
@@ -223,6 +274,7 @@ export default function AuthPage() {
     setLoading(true);
     setStatus(null);
     try {
+      const visitorId = await getVisitorId();
       const res = await fetch(`${API_BASE}/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -231,13 +283,19 @@ export default function AuthPage() {
           email: registerData.email.trim(),
           password: registerData.password,
           confirmPassword: registerData.confirmPassword,
+          visitorId,
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 409) {
+        const msg = data.message || 'An account with this email already exists. Please sign in.';
+        if (msg.toLowerCase().includes('email')) {
+          setMode('login');
+          setLoginData({ email: registerData.email.trim(), password: '' });
+        }
         setStatus({
           type: 'error',
-          message: data.message || 'Account already exists. Please sign in.',
+          message: msg,
         });
         return;
       }
@@ -249,9 +307,13 @@ export default function AuthPage() {
         return;
       }
 
-      setModalState({
-        type: 'register-success',
-        email: registerData.email,
+      setMode('login');
+      setBiometricState({
+        active: true,
+        mode: 'enroll',
+        email: registerData.email.trim(),
+        username: registerData.name.trim(),
+        error: '',
       });
     } catch {
       setStatus({
@@ -280,10 +342,11 @@ export default function AuthPage() {
     setLoading(true);
     setStatus(null);
     try {
+      const visitorId = await getVisitorId();
       const res = await fetch(`${API_BASE}/forgot-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: trimmedEmail }),
+        body: JSON.stringify({ email: trimmedEmail, visitorId }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -434,7 +497,25 @@ export default function AuthPage() {
   return (
     <main className="auth-shell">
       <section className={`auth-card ${isRegister ? 'is-register' : ''}`}>
-        {isForgot ? (
+        {biometricState.active ? (
+          <BiometricVerifyPanel
+            mode={biometricState.mode}
+            email={biometricState.email}
+            loading={loading}
+            error={biometricState.error}
+            onAuthenticate={handleBiometricAuthenticate}
+            onCancel={() => {
+              setBiometricState({ active: false, mode: 'verify', email: '', username: '', error: '' });
+              setMode('login');
+            }}
+            onRecovery={() => {
+              const email = biometricState.email;
+              setBiometricState({ active: false, mode: 'verify', email: '', username: '', error: '' });
+              setLoginData((prev) => ({ ...prev, email }));
+              openForgotPassword();
+            }}
+          />
+        ) : isForgot ? (
           <ForgotPasswordForm
             key={forgotState.expiresAt || 'idle'}
             isActive={isForgot}

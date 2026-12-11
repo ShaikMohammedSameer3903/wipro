@@ -19,6 +19,12 @@ public class User {
     @Column(nullable = false)
     private String password;
 
+    @Column(name = "biometric_enrolled", nullable = false)
+    private boolean biometricEnrolled = false;
+
+    @Column(name = "account_status", nullable = false, length = 32)
+    private String accountStatus = "ACTIVE";
+
     public User() {
     }
 
@@ -58,5 +64,21 @@ public class User {
 
     public void setPassword(String password) {
         this.password = password;
+    }
+
+    public boolean isBiometricEnrolled() {
+        return biometricEnrolled;
+    }
+
+    public void setBiometricEnrolled(boolean biometricEnrolled) {
+        this.biometricEnrolled = biometricEnrolled;
+    }
+
+    public String getAccountStatus() {
+        return accountStatus;
+    }
+
+    public void setAccountStatus(String accountStatus) {
+        this.accountStatus = accountStatus;
     }
 }

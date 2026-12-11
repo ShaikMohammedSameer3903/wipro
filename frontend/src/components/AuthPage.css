@@ -650,3 +650,32 @@ body {
     gap: 5px;
   }
 }
+
+.biometric-icon-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 18px 0 20px;
+}
+
+.biometric-icon {
+  color: #1b4332;
+  padding: 14px;
+  border-radius: 50%;
+  background: rgba(27, 67, 50, 0.08);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.biometric-icon--active {
+  animation: biometric-pulse 1.3s ease-in-out infinite;
+}
+
+@keyframes biometric-pulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(27, 67, 50, 0.25);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 10px rgba(27, 67, 50, 0);
+  }
+}
