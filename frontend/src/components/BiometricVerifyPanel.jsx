@@ -7,19 +7,20 @@ export default function BiometricVerifyPanel({
   error,
   onAuthenticate,
   onCancel,
-  onRecovery,
 }) {
   const supported = isWebAuthnSupported();
   const isEnroll = mode === 'enroll';
 
   return (
     <div className="auth-panel biometric-panel">
-      <p className="auth-eyebrow">{isEnroll ? 'Device Enrollment' : 'Two-Factor Security'}</p>
-      <h1 className="auth-title">Verify Your Identity</h1>
+      <p className="auth-eyebrow">{isEnroll ? 'Optional Security' : 'Passkey Sign-In'}</p>
+      <h1 className="auth-title">
+        {isEnroll ? 'Enable Biometric Login?' : 'Verify Your Identity'}
+      </h1>
       <p className="auth-subtitle">
         {isEnroll
-          ? `Register your device's biometric authenticator (Windows Hello, Touch ID, or fingerprint) for ${email}.`
-          : `Confirm your identity using your device's biometric authentication for ${email}.`}
+          ? `Make future sign-ins faster and easier for ${email} using your device's built-in authentication (fingerprint, Face ID, Windows Hello, or PIN).`
+          : `Confirm your identity using your registered passkey for ${email}.`}
       </p>
 
       <div className="biometric-icon-wrap" aria-hidden="true">
@@ -48,7 +49,7 @@ export default function BiometricVerifyPanel({
 
       {!supported && (
         <div role="status" className="status-banner status-banner--error">
-          This browser does not support WebAuthn biometric authentication. Please use a modern browser with Windows Hello, Touch ID, or platform biometrics.
+          This browser does not support WebAuthn passkeys. You can still sign in anytime with your email and password.
         </div>
       )}
 
@@ -67,25 +68,25 @@ export default function BiometricVerifyPanel({
         {loading ? (
           <span className="btn-loading">
             <span className="btn-spinner" aria-hidden="true" />
-            {isEnroll ? 'Enrolling Device...' : 'Verifying Biometrics...'}
+            {isEnroll ? 'Setting Up...' : 'Verifying Passkey...'}
           </span>
         ) : isEnroll ? (
-          'Enroll Device Biometric'
+          'Set Up Biometric Login'
         ) : (
           'Authenticate with Device'
         )}
       </button>
 
       <div className="panel-actions-row panel-actions-row--footer">
-        <button type="button" className="link-button" onClick={onRecovery}>
-          Authenticator unavailable? Recover account
-        </button>
-      </div>
-      <div className="panel-actions-row">
         <button type="button" className="link-button" onClick={onCancel}>
-          Back to Sign In
+          {isEnroll ? 'Maybe later — continue to Sign In' : 'Back to Sign In'}
         </button>
       </div>
+      {isEnroll && (
+        <p className="auth-subtitle" style={{ marginTop: 8, fontSize: '0.8rem' }}>
+          You can enable this anytime from account settings.
+        </p>
+      )}
     </div>
   );
 }

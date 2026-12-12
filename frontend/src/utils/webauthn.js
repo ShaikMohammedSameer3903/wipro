@@ -18,6 +18,33 @@ function arrayBufferToBase64Url(buffer) {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+export function formatWebAuthnError(err) {
+  if (!err) {
+    return "We couldn't complete the request. Please try again.";
+  }
+  const name = err.name || '';
+  const msg = (err.message || '').toLowerCase();
+
+  if (name === 'NotAllowedError' || name === 'AbortError' || msg.includes('cancelled')) {
+    return "Biometric setup was cancelled. You can enable it whenever you're ready.";
+  }
+  if (name === 'TimeoutError' || msg.includes('timed out')) {
+    return 'The request took too long. Please try again.';
+  }
+  if (name === 'NotSupportedError' || msg.includes('not supported')) {
+    return "Your device or browser doesn't currently support passkeys.";
+  }
+  if (name === 'InvalidStateError' || msg.includes('already registered')) {
+    return 'This passkey is already registered.';
+  }
+  if (err instanceof TypeError && msg.includes('fetch')) {
+    return "We couldn't connect to the server. Please check your connection and try again.";
+  }
+  return err.message && !err.message.includes('w3.org')
+    ? err.message
+    : "We couldn't complete the request. Please try again.";
+}
+
 export function isWebAuthnSupported() {
   return (
     typeof window !== 'undefined' &&
@@ -55,34 +82,38 @@ export async function enrollBiometric(apiBase, email) {
     })),
   };
 
-  const credential = await navigator.credentials.create({ publicKey });
-  if (!credential) {
-    throw new Error('Biometric enrollment was cancelled.');
-  }
+  try {
+    const credential = await navigator.credentials.create({ publicKey });
+    if (!credential) {
+      throw new Error('Biometric setup was cancelled.');
+    }
 
-  const response = credential.response;
-  const publicKeyBuffer = response.getPublicKey?.();
-  if (!publicKeyBuffer) {
-    throw new Error('Browser did not return a public key for biometric enrollment.');
-  }
+    const response = credential.response;
+    const publicKeyBuffer = response.getPublicKey?.();
+    if (!publicKeyBuffer) {
+      throw new Error("Your device or browser doesn't currently support passkeys.");
+    }
 
-  const verifyRes = await fetch(`${apiBase}/webauthn/register/verify`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      email,
-      credentialId: arrayBufferToBase64Url(credential.rawId),
-      clientDataJSON: arrayBufferToBase64Url(response.clientDataJSON),
-      authenticatorData: arrayBufferToBase64Url(response.getAuthenticatorData()),
-      publicKeySpki: arrayBufferToBase64Url(publicKeyBuffer),
-      algorithm: response.getPublicKeyAlgorithm(),
-    }),
-  });
-  const verifyData = await verifyRes.json().catch(() => ({}));
-  if (!verifyRes.ok) {
-    throw new Error(verifyData.message || 'Biometric enrollment verification failed.');
+    const verifyRes = await fetch(`${apiBase}/webauthn/register/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email,
+        credentialId: arrayBufferToBase64Url(credential.rawId),
+        clientDataJSON: arrayBufferToBase64Url(response.clientDataJSON),
+        authenticatorData: arrayBufferToBase64Url(response.getAuthenticatorData()),
+        publicKeySpki: arrayBufferToBase64Url(publicKeyBuffer),
+        algorithm: response.getPublicKeyAlgorithm(),
+      }),
+    });
+    const verifyData = await verifyRes.json().catch(() => ({}));
+    if (!verifyRes.ok) {
+      throw new Error(verifyData.message || "We couldn't complete the request. Please try again.");
+    }
+    return verifyData;
+  } catch (err) {
+    throw new Error(formatWebAuthnError(err), { cause: err });
   }
-  return verifyData;
 }
 
 export async function verifyBiometric(apiBase, email, visitorId) {
@@ -109,27 +140,32 @@ export async function verifyBiometric(apiBase, email, visitorId) {
     })),
   };
 
-  const assertion = await navigator.credentials.get({ publicKey });
-  if (!assertion) {
-    throw new Error('Biometric verification was cancelled.');
-  }
+  try {
+    const assertion = await navigator.credentials.get({ publicKey });
+    if (!assertion) {
+      throw new Error('Biometric verification was cancelled.');
+    }
 
-  const response = assertion.response;
-  const verifyRes = await fetch(`${apiBase}/webauthn/login/verify`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      email,
-      visitorId,
-      credentialId: arrayBufferToBase64Url(assertion.rawId),
-      clientDataJSON: arrayBufferToBase64Url(response.clientDataJSON),
-      authenticatorData: arrayBufferToBase64Url(response.authenticatorData),
-      signature: arrayBufferToBase64Url(response.signature),
-    }),
-  });
-  const verifyData = await verifyRes.json().catch(() => ({}));
-  if (!verifyRes.ok) {
-    throw new Error(verifyData.message || 'Biometric verification failed.');
+    const response = assertion.response;
+    const verifyRes = await fetch(`${apiBase}/webauthn/login/verify`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email,
+        visitorId,
+        credentialId: arrayBufferToBase64Url(assertion.rawId),
+        clientDataJSON: arrayBufferToBase64Url(response.clientDataJSON),
+        authenticatorData: arrayBufferToBase64Url(response.authenticatorData),
+        signature: arrayBufferToBase64Url(response.signature),
+      }),
+    });
+    const verifyData = await verifyRes.json().catch(() => ({}));
+    if (!verifyRes.ok) {
+      throw new Error(verifyData.message || "We couldn't complete the request. Please try again.");
+    }
+    return verifyData;
+  } catch (err) {
+    throw new Error(formatWebAuthnError(err), { cause: err });
   }
-  return verifyData;
 }

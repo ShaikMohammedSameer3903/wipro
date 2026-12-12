@@ -153,7 +153,42 @@ export default function AuthPage() {
     }
   }
 
+  async function handlePasskeyLogin() {
+    if (loading) return;
+    const trimmedEmail = loginData.email.trim();
+    if (!trimmedEmail || !EMAIL_REGEX.test(trimmedEmail)) {
+      setFieldErrors({ email: 'Please enter your registered email address first.' });
+      setStatus({
+        type: 'error',
+        message: 'Enter your email address to sign in with your passkey.',
+      });
+      return;
+    }
+
+    setFieldErrors({});
+    setLoading(true);
+    setStatus(null);
+    try {
+      const visitorId = await getVisitorId();
+      const data = await verifyBiometric(API_BASE, trimmedEmail, visitorId);
+      const loggedInUser = {
+        username: data.username || trimmedEmail,
+        email: data.email || trimmedEmail,
+      };
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(loggedInUser));
+      setUser(loggedInUser);
+    } catch (err) {
+      setStatus({
+        type: 'error',
+        message: err?.message || 'Passkey sign-in failed. You can sign in with your password.',
+      });
+    } finally {
+      setLoading(false);
+    }
+  }
+
   function handleSignOut() {
+    fetch(`${API_BASE}/logout`, { method: 'POST', credentials: 'include' }).catch(() => {});
     sessionStorage.removeItem(SESSION_KEY);
     setUser(null);
     setMode('login');
@@ -219,6 +254,7 @@ export default function AuthPage() {
       const visitorId = await getVisitorId();
       const res = await fetch(`${API_BASE}/login`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...loginData, visitorId }),
       });
@@ -239,13 +275,12 @@ export default function AuthPage() {
         return;
       }
 
-      setBiometricState({
-        active: true,
-        mode: data.biometricEnrolled ? 'verify' : 'enroll',
-        email: data.email || loginData.email,
+      const loggedInUser = {
         username: data.username || loginData.email,
-        error: '',
-      });
+        email: data.email || loginData.email,
+      };
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(loggedInUser));
+      setUser(loggedInUser);
     } catch {
       setStatus({
         type: 'error',
@@ -307,12 +342,17 @@ export default function AuthPage() {
         return;
       }
 
+      const registeredEmail = registerData.email.trim();
+      const registeredName = registerData.name.trim();
+      setRegisterData({ name: '', email: '', password: '', confirmPassword: '' });
+      setFieldErrors({});
+      setStatus(null);
       setMode('login');
       setBiometricState({
         active: true,
         mode: 'enroll',
-        email: registerData.email.trim(),
-        username: registerData.name.trim(),
+        email: registeredEmail,
+        username: registeredName,
         error: '',
       });
     } catch {
@@ -505,8 +545,16 @@ export default function AuthPage() {
             error={biometricState.error}
             onAuthenticate={handleBiometricAuthenticate}
             onCancel={() => {
+              const email = biometricState.email;
               setBiometricState({ active: false, mode: 'verify', email: '', username: '', error: '' });
               setMode('login');
+              if (email) {
+                setLoginData({ email, password: '' });
+              }
+              setStatus({
+                type: 'success',
+                message: 'Your account has been created successfully. Please sign in to continue.',
+              });
             }}
             onRecovery={() => {
               const email = biometricState.email;
@@ -576,6 +624,7 @@ export default function AuthPage() {
             onSubmit={handleLogin}
             onSwitchToRegister={() => switchMode('register')}
             onForgotPassword={openForgotPassword}
+            onPasskeyLogin={handlePasskeyLogin}
           />
         )}
 

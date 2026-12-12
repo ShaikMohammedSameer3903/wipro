@@ -38,6 +38,9 @@ public class WebAuthnCredential {
     @Column(name = "last_used_at")
     private Instant lastUsedAt;
 
+    @Column(name = "device_name", length = 100)
+    private String deviceName = "Passkey Device";
+
     public WebAuthnCredential() {
     }
 
@@ -60,4 +63,6 @@ public class WebAuthnCredential {
     public Instant getCreatedAt() { return createdAt; }
     public Instant getLastUsedAt() { return lastUsedAt; }
     public void setLastUsedAt(Instant lastUsedAt) { this.lastUsedAt = lastUsedAt; }
+    public String getDeviceName() { return deviceName; }
+    public void setDeviceName(String deviceName) { this.deviceName = deviceName; }
 }

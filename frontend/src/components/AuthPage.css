@@ -710,3 +710,87 @@ body {
     overflow-x: hidden;
   }
 }
+
+.btn-secondary {
+  width: 100%;
+  min-height: var(--button-height, 54px);
+  border-radius: var(--radius-input, 12px);
+  border: 1.5px solid var(--color-primary, #07543f);
+  background: transparent;
+  color: var(--color-primary, #07543f);
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  margin-top: 10px;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: rgba(7, 84, 63, 0.08);
+}
+
+.btn-secondary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.security-section {
+  margin: 18px 0;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border, #d9d4c7);
+  background: rgba(255, 255, 255, 0.6);
+  text-align: left;
+}
+
+.security-section__title {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+  color: var(--color-text, #173d32);
+}
+
+.security-section__desc {
+  margin: 0 0 12px;
+  font-size: 0.8rem;
+  color: var(--color-muted, #77766f);
+}
+
+.passkey-list {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.passkey-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  font-size: 0.85rem;
+}
+
+.passkey-item__actions {
+  display: flex;
+  gap: 10px;
+}
+
+.passkey-rename {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.passkey-rename__input {
+  flex: 1;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid #d1d5db;
+  font-size: 0.85rem;
+}

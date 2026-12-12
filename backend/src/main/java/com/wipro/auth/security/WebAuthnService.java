@@ -97,6 +97,11 @@ public class WebAuthnService {
         String challenge = clientData.path("challenge").asText();
         consumeChallenge(challenge, userId, "register");
 
+        String origin = clientData.path("origin").asText();
+        if (origin == null || origin.isBlank() || (!origin.startsWith("http://localhost:") && !origin.startsWith("http://127.0.0.1:") && !origin.startsWith("https://"))) {
+            throw new IllegalArgumentException("Untrusted WebAuthn origin.");
+        }
+
         byte[] authData = Base64.getUrlDecoder().decode(authenticatorDataB64);
         long signCount = verifyAuthenticatorData(authData, rpId);
 
@@ -152,8 +157,16 @@ public class WebAuthnService {
         String challenge = clientData.path("challenge").asText();
         consumeChallenge(challenge, userId, "login");
 
+        String origin = clientData.path("origin").asText();
+        if (origin == null || origin.isBlank() || (!origin.startsWith("http://localhost:") && !origin.startsWith("http://127.0.0.1:") && !origin.startsWith("https://"))) {
+            throw new IllegalArgumentException("Untrusted WebAuthn origin.");
+        }
+
         byte[] authData = Base64.getUrlDecoder().decode(authenticatorDataB64);
         long newSignCount = verifyAuthenticatorData(authData, rpId);
+        if (credential.getSignCount() > 0 && newSignCount > 0 && newSignCount <= credential.getSignCount()) {
+            throw new IllegalArgumentException("Possible cloned authenticator or replayed assertion.");
+        }
 
         byte[] signatureBytes = Base64.getUrlDecoder().decode(signatureB64);
         verifySignature(credential, authData, clientDataBytes, signatureBytes);

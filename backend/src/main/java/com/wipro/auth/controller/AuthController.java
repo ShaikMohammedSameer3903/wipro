@@ -1,11 +1,14 @@
 package com.wipro.auth.controller;
 
 import com.wipro.auth.model.User;
+import com.wipro.auth.model.WebAuthnCredential;
 import com.wipro.auth.repository.UserRepository;
+import com.wipro.auth.repository.WebAuthnCredentialRepository;
 import com.wipro.auth.security.DeviceSecurityService;
 import com.wipro.auth.security.PasswordValidator;
 import com.wipro.auth.security.WebAuthnService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import com.wipro.auth.service.PasswordResetService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -25,19 +28,22 @@ public class AuthController {
     private final PasswordResetService passwordResetService;
     private final DeviceSecurityService deviceSecurityService;
     private final WebAuthnService webAuthnService;
+    private final WebAuthnCredentialRepository credentialRepository;
 
     public AuthController(
             UserRepository userRepository,
             BCryptPasswordEncoder passwordEncoder,
             PasswordResetService passwordResetService,
             DeviceSecurityService deviceSecurityService,
-            WebAuthnService webAuthnService
+            WebAuthnService webAuthnService,
+            WebAuthnCredentialRepository credentialRepository
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.passwordResetService = passwordResetService;
         this.deviceSecurityService = deviceSecurityService;
         this.webAuthnService = webAuthnService;
+        this.credentialRepository = credentialRepository;
     }
 
     @PostMapping("/register")
@@ -74,7 +80,7 @@ public class AuthController {
                 passwordEncoder.encode(request.password())
         );
         user.setBiometricEnrolled(false);
-        user.setAccountStatus("PENDING_BIOMETRIC");
+        user.setAccountStatus("ACTIVE");
         User saved = userRepository.save(user);
         deviceSecurityService.recordRegistration(saved.getId(), saved.getEmail(), request.visitorId(), null);
 
@@ -88,8 +94,11 @@ public class AuthController {
         ));
     }
 
+    private static final String SESSION_USER_ID = "AUTH_USER_ID";
+    private static final String SESSION_USER_EMAIL = "AUTH_USER_EMAIL";
+
     @PostMapping("/login")
-    public ResponseEntity<Map<String, Object>> login(@RequestBody LoginRequest request) {
+    public ResponseEntity<Map<String, Object>> login(@RequestBody LoginRequest request, HttpServletRequest httpRequest) {
         if (deviceSecurityService.isBlocked(request.visitorId())) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .body(Map.of("message", "Too many failed attempts from this device. Please try again in a few minutes."));
@@ -112,15 +121,19 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Incorrect password. Please try again."));
         }
 
+        String riskLevel = deviceSecurityService.recordLoginSuccess(
+                user.getId(), user.getEmail(), request.visitorId(), httpRequest.getHeader("User-Agent")
+        );
+        HttpSession session = httpRequest.getSession(true);
+        session.setAttribute(SESSION_USER_ID, user.getId());
+        session.setAttribute(SESSION_USER_EMAIL, user.getEmail());
         boolean biometricEnrolled = user.isBiometricEnrolled() && webAuthnService.hasCredentials(user.getId());
         return ResponseEntity.ok(Map.of(
-                "message", biometricEnrolled
-                        ? "Password verified. Biometric verification required."
-                        : "Secure your account by registering your device biometric.",
-                "requiresBiometric", true,
-                "biometricEnrolled", biometricEnrolled,
+                "message", "Login successful",
                 "username", user.getUsername(),
-                "email", user.getEmail()
+                "email", user.getEmail(),
+                "riskLevel", riskLevel,
+                "biometricEnrolled", biometricEnrolled
         ));
     }
 
@@ -214,6 +227,9 @@ public class AuthController {
             String riskLevel = deviceSecurityService.recordLoginSuccess(
                     user.getId(), user.getEmail(), request.visitorId(), httpRequest.getHeader("User-Agent")
             );
+            HttpSession session = httpRequest.getSession(true);
+            session.setAttribute(SESSION_USER_ID, user.getId());
+            session.setAttribute(SESSION_USER_EMAIL, user.getEmail());
             return ResponseEntity.ok(Map.of(
                     "message", "Biometric verification successful.",
                     "biometricVerified", true,
@@ -225,6 +241,86 @@ public class AuthController {
             deviceSecurityService.recordLoginFailure(user.getId(), user.getEmail(), request.visitorId(), ex.getMessage());
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", ex.getMessage()));
         }
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Map<String, Object>> logout(HttpServletRequest httpRequest) {
+        HttpSession session = httpRequest.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+        return ResponseEntity.ok(Map.of("message", "Signed out successfully."));
+    }
+
+    @GetMapping("/webauthn/credentials")
+    public ResponseEntity<?> listWebAuthnCredentials(HttpServletRequest httpRequest) {
+        Long userId = getAuthenticatedUserId(httpRequest);
+        if (userId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Authentication required."));
+        }
+        List<Map<String, Object>> list = credentialRepository.findByUserId(userId).stream()
+                .map(c -> Map.<String, Object>of(
+                        "id", c.getId(),
+                        "deviceName", c.getDeviceName() != null ? c.getDeviceName() : "Passkey Device",
+                        "createdAt", c.getCreatedAt().toString(),
+                        "lastUsedAt", c.getLastUsedAt() != null ? c.getLastUsedAt().toString() : ""
+                ))
+                .toList();
+        return ResponseEntity.ok(list);
+    }
+
+    @PatchMapping("/webauthn/credentials/{id}")
+    public ResponseEntity<Map<String, Object>> renameWebAuthnCredential(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body,
+            HttpServletRequest httpRequest
+    ) {
+        Long userId = getAuthenticatedUserId(httpRequest);
+        if (userId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Authentication required."));
+        }
+        Optional<WebAuthnCredential> credOpt = credentialRepository.findById(id);
+        if (credOpt.isEmpty() || !credOpt.get().getUserId().equals(userId)) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Passkey not found."));
+        }
+        String newName = body.getOrDefault("deviceName", "").trim();
+        if (newName.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Device name is required."));
+        }
+        WebAuthnCredential cred = credOpt.get();
+        cred.setDeviceName(newName.length() > 100 ? newName.substring(0, 100) : newName);
+        credentialRepository.save(cred);
+        return ResponseEntity.ok(Map.of("message", "Passkey renamed."));
+    }
+
+    @DeleteMapping("/webauthn/credentials/{id}")
+    public ResponseEntity<Map<String, Object>> deleteWebAuthnCredential(
+            @PathVariable Long id,
+            HttpServletRequest httpRequest
+    ) {
+        Long userId = getAuthenticatedUserId(httpRequest);
+        if (userId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Authentication required."));
+        }
+        Optional<WebAuthnCredential> credOpt = credentialRepository.findById(id);
+        if (credOpt.isEmpty() || !credOpt.get().getUserId().equals(userId)) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Passkey not found."));
+        }
+        credentialRepository.delete(credOpt.get());
+        userRepository.findById(userId).ifPresent(user -> {
+            user.setBiometricEnrolled(webAuthnService.hasCredentials(userId));
+            userRepository.save(user);
+        });
+        return ResponseEntity.ok(Map.of("message", "Passkey removed."));
+    }
+
+    private Long getAuthenticatedUserId(HttpServletRequest httpRequest) {
+        HttpSession session = httpRequest.getSession(false);
+        if (session == null) {
+            return null;
+        }
+        Object attr = session.getAttribute(SESSION_USER_ID);
+        return attr instanceof Long id ? id : null;
     }
 
     private String resolveRpId(HttpServletRequest request) {

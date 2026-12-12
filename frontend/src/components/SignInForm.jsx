@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isWebAuthnSupported } from '../utils/webauthn';
 import PasswordEyeIcon from './PasswordEyeIcon';
 
 export default function SignInForm({
@@ -13,8 +14,10 @@ export default function SignInForm({
   onSubmit,
   onSwitchToRegister,
   onForgotPassword,
+  onPasskeyLogin,
 }) {
   const [showPassword, setShowPassword] = useState(false);
+  const webAuthnSupported = isWebAuthnSupported();
 
   return (
     <div
@@ -109,6 +112,17 @@ export default function SignInForm({
         <button className="btn-primary" type="submit" disabled={loading}>
           {loading ? 'Signing In...' : 'Sign In'}
         </button>
+
+        {webAuthnSupported && onPasskeyLogin && (
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={loading}
+            onClick={onPasskeyLogin}
+          >
+            Sign in with Passkey
+          </button>
+        )}
       </form>
 
       <p className="mobile-switch">
