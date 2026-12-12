@@ -1,14 +1,22 @@
-# Backend secrets & build/IDE artifacts
-backend/.env
-backend/target/
-backend/.metadata/
-backend/.settings/
+# Dependencies and builds
+node_modules/
+dist/
+build/
+target/
 
-# Frontend dependencies & build
-frontend/node_modules/
-frontend/dist/
-frontend/dist-ssr/
+# Secrets
+.env
+.env.*
+!.env.example
 
-# Logs & OS files
-*.log
+# IDE and OS
+.idea/
+.vscode/
+*.iml
 .DS_Store
+Thumbs.db
+
+# Local AI development metadata
+.specify/
+.agents/
+CONSTITUTION.md

@@ -120,7 +120,7 @@ export default function Dashboard({ user, onSignOut }) {
           </div>
           <div className="dashboard-row">
             <span className="dashboard-label">Biometric Login</span>
-            <span className="dashboard-value">
+            <span className={`status-badge ${passkeys.length > 0 ? 'status-badge--enabled' : 'status-badge--disabled'}`}>
               {passkeys.length > 0 ? 'Enabled' : 'Not enabled'}
             </span>
           </div>
@@ -211,7 +211,7 @@ export default function Dashboard({ user, onSignOut }) {
               Your device or browser doesn&apos;t currently support passkeys. You can always sign in using your email address and password.
             </p>
           )}
-          <p className="security-section__desc" style={{ marginTop: 10, marginBottom: 0 }}>
+          <p className="security-section__note">
             You can always sign in using your email address and password, even if you remove every passkey.
           </p>
         </div>

@@ -794,3 +794,28 @@ body {
   border: 1px solid #d1d5db;
   font-size: 0.85rem;
 }
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.status-badge--enabled {
+  background: rgba(22, 163, 74, 0.12);
+  color: var(--color-success, #16a34a);
+}
+
+.status-badge--disabled {
+  background: rgba(107, 114, 128, 0.12);
+  color: var(--color-muted, #6b7280);
+}
+
+.security-section__note {
+  margin: 10px 0 0;
+  font-size: 0.8rem;
+  color: var(--color-muted, #77766f);
+}
